@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>LifeLine AI</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial;
+    background: #0f172a;
+    color: white;
+}
+
+.header {
+    background: #1e293b;
+    padding: 15px;
+    text-align: center;
+    font-size: 24px;
+}
+
+.container {
+    padding: 20px;
+}
+
+input, select {
+    padding: 10px;
+    margin: 8px;
+    border-radius: 5px;
+    border: none;
+}
+
+button {
+    padding: 10px;
+    margin: 5px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.add-btn { background: #22c55e; color: white; }
+.taken { background: #3b82f6; color: white; }
+.missed { background: #ef4444; color: white; }
+
+.card {
+    background: #1e293b;
+    padding: 15px;
+    margin: 10px;
+    border-radius: 10px;
+    display: inline-block;
+    width: 280px;
+}
+
+.stats {
+    display: flex;
+    justify-content: space-around;
+    margin: 20px;
+}
+
+.stat-box {
+    background: #1e293b;
+    padding: 15px;
+    border-radius: 10px;
+    width: 30%;
+}
+
+#chatbox {
+    position: fixed;
+    bottom: 10px;
+    right: 10px;
+    width: 260px;
+    background: #1e293b;
+    padding: 10px;
+    border-radius: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">❤️ LifeLine AI - Smart Healthcare Dashboard</div>
+
+<div class="container">
+
+<div id="login">
+    <h2>Login</h2>
+    <input id="username" placeholder="Name"><br>
+    <select id="role">
+        <option value="doctor">Doctor</option>
+        <option value="patient">Patient</option>
+    </select><br>
+    <button class="add-btn" onclick="login()">Login</button>
+</div>
+
+<div id="app" style="display:none;">
+
+    <div class="stats">
+        <div class="stat-box" id="total"></div>
+        <div class="stat-box" id="highRisk"></div>
+    </div>
+
+    <div id="doctorPanel" style="display:none;">
+        <input id="pname" placeholder="Patient Name">
+        <button class="add-btn" onclick="addPatient()">Add Patient</button>
+    </div>
+
+    <div id="patients"></div>
+
+    <canvas id="chart"></canvas>
+</div>
+
+</div>
+
+<div id="chatbox">
+    <b>🤖 AI Assistant</b><br>
+    <input id="chatInput" placeholder="Ask...">
+    <button onclick="chat()">Send</button>
+    <p id="chatOutput"></p>
+</div>
+
+<script>
+let role = "";
+let patients = [];
+
+function login() {
+    role = document.getElementById("role").value;
+
+    document.getElementById("login").style.display = "none";
+    document.getElementById("app").style.display = "block";
+
+    if (role === "doctor") {
+        document.getElementById("doctorPanel").style.display = "block";
+    }
+}
+
+function addPatient() {
+    let name = document.getElementById("pname").value;
+
+    patients.push({
+        id: Date.now(),
+        name,
+        score: 100,
+        missed: 0
+    });
+
+    updateAll();
+}
+
+function getRisk(p) {
+    if (p.missed >= 3) return "HIGH";
+    if (p.missed >= 2) return "MEDIUM";
+    return "LOW";
+}
+
+function update(id, status) {
+    let p = patients.find(x => x.id === id);
+
+    if (status === "missed") {
+        p.missed++;
+        p.score -= 10;
+        speak("Please take your medicine");
+    }
+
+    let risk = getRisk(p);
+
+    if (risk === "HIGH") alert("🚨 Doctor Alert!");
+    if (risk === "MEDIUM") alert("⚠️ Reminder!");
+
+    updateAll();
+}
+
+function updateAll() {
+    display();
+    updateChart();
+
+    let high = patients.filter(p => getRisk(p) === "HIGH").length;
+
+    document.getElementById("total").innerHTML =
+        `<h3>Total Patients</h3><p>${patients.length}</p>`;
+
+    document.getElementById("highRisk").innerHTML =
+        `<h3>High Risk</h3><p style="color:red">${high}</p>`;
+}
+
+function display() {
+    let html = "";
+
+    patients.forEach(p => {
+        html += `
+        <div class="card">
+            <h3>${p.name}</h3>
+            <p>Score: ${p.score}</p>
+            <p>Risk: ${getRisk(p)}</p>
+            <p><b>AI:</b> ${
+                getRisk(p) === "HIGH" ? "Immediate care needed" :
+                getRisk(p) === "MEDIUM" ? "Monitor closely" :
+                "Stable"
+            }</p>
+
+            <button class="taken" onclick="update(${p.id}, 'taken')">Taken</button>
+            <button class="missed" onclick="update(${p.id}, 'missed')">Missed</button>
+        </div>`;
+    });
+
+    document.getElementById("patients").innerHTML = html;
+}
+
+// chart
+let chart = new Chart(document.getElementById("chart"), {
+    type: "bar",
+    data: { labels: [], datasets: [{ label: "Score", data: [] }] }
+});
+
+function updateChart() {
+    chart.data.labels = patients.map(p => p.name);
+    chart.data.datasets[0].data = patients.map(p => p.score);
+    chart.update();
+}
+
+// voice
+function speak(text) {
+    let s = new SpeechSynthesisUtterance(text);
+    speechSynthesis.speak(s);
+}
+
+// chatbot
+function chat() {
+    let input = document.getElementById("chatInput").value;
+    let output = "I help with patient care.";
+
+    if (input.includes("risk")) output = "High risk needs urgent care.";
+    if (input.includes("missed")) output = "Take medicine on time.";
+
+    document.getElementById("chatOutput").innerText = output;
+}
+</script>
+
+</body>
+</html>
